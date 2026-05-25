@@ -1,0 +1,28 @@
+# Dev tools
+.venv/
+venv/
+env/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+
+# Config with secrets
+config.json
+
+# OS
+Thumbs.db
+.DS_Store
+Desktop.ini
