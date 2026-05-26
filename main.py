@@ -22,8 +22,7 @@ class DanmakuWorker(QObject):
         self.llm_client = llm_client
         self.screen_capture = screen_capture
         self.config = config
-        self.style = config["danmaku_style"]
-        self.user_input = None
+        self.styles = config.get("danmaku_styles", ["humorous"])
         self.is_running = False
         self.thread = None
 
@@ -37,11 +36,8 @@ class DanmakuWorker(QObject):
     def stop(self):
         self.is_running = False
 
-    def set_style(self, style: str):
-        self.style = style
-
-    def set_user_input(self, text: str):
-        self.user_input = text
+    def set_styles(self, styles: list):
+        self.styles = styles
 
     def _run_loop(self):
         while self.is_running:
@@ -49,11 +45,10 @@ class DanmakuWorker(QObject):
                 screenshot = self.screen_capture.capture()
                 if screenshot:
                     danmakus = self.llm_client.generate_danmakus(
-                        screenshot, self.style, self.user_input
+                        screenshot, self.styles
                     )
                     if danmakus:
                         self.danmakus_ready.emit(danmakus)
-                    self.user_input = None
             except Exception as e:
                 self.error_occurred.emit(str(e))
             time.sleep(self.config["capture_interval"] / 1000)
@@ -72,6 +67,8 @@ class MainApp:
             self.config.get("model", "gpt-4-vision-preview"),
             self.config.get("api_type", "openai_chat")
         )
+        self.llm_client.config = self.config
+
         self.screen_capture = ScreenCapture(self.config["screen_region"])
 
         self.danmaku_window = DanmakuWindow()
@@ -163,8 +160,8 @@ class MainApp:
             self.danmaku_window.clear_all()
         self.control_panel.update_danmaku_count(len(self.danmaku_window.danmakus))
 
-    def change_style(self, style: str):
-        self.worker.set_style(style)
+    def change_style(self, styles: list):
+        self.worker.set_styles(styles)
 
     def on_danmakus_ready(self, danmakus: list):
         self.danmaku_queue.extend(danmakus)
@@ -205,8 +202,10 @@ class MainApp:
             config.get("model", "gpt-4-vision-preview"),
             config.get("api_type", "openai_chat")
         )
+        self.llm_client.config = self.config
         self.worker.llm_client = self.llm_client
         self.worker.config = config
+        self.worker.styles = config.get("danmaku_styles", ["humorous"])
         self.screen_capture.set_region(
             config["screen_region"]["x"],
             config["screen_region"]["y"],

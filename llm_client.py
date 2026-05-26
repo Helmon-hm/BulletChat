@@ -2,10 +2,11 @@
 import base64
 import io
 import json
+import random
 from typing import List, Optional
 from PIL import Image
 import requests
-from config import STYLE_PROMPTS
+from config import get_style_prompt
 
 
 class LLMClient:
@@ -15,6 +16,7 @@ class LLMClient:
         self.api_endpoint = api_endpoint
         self.model = model
         self.api_type = api_type
+        self.config = None
         self.session = requests.Session()
         self.session.headers.update({
             "Authorization": f"Bearer {api_key}",
@@ -27,7 +29,9 @@ class LLMClient:
         return base64.b64encode(buffered.getvalue()).decode("utf-8")
 
     def _build_prompt(self, style: str, user_input: Optional[str] = None) -> str:
-        system_prompt = STYLE_PROMPTS.get(style, STYLE_PROMPTS["humorous"])
+        system_prompt = get_style_prompt(self.config, style) if self.config else ""
+        if not system_prompt:
+            system_prompt = "请根据游戏画面生成弹幕。"
         user_content = f"{system_prompt}\n\n"
         if user_input:
             user_content += f"用户说: {user_input}\n\n"
@@ -106,9 +110,13 @@ class LLMClient:
             filtered = [l for l in lines if not l.startswith('{') and not l.startswith('```')]
             return filtered[:5] if filtered else lines[:5]
 
-    def generate_danmakus(self, image: Image.Image, style: str, user_input: Optional[str] = None) -> List[str]:
+    def generate_danmakus(self, image: Image.Image, styles: List[str], user_input: Optional[str] = None) -> List[str]:
         if not self.api_key:
             return ["请先配置API密钥！"]
+        if not styles:
+            return ["请选择弹幕风格！"]
+
+        style = random.choice(styles)
 
         try:
             image_base64 = self.image_to_base64(image)
@@ -148,4 +156,4 @@ class LLMClient:
                 "哇！好厉害", "这是什么操作", "太牛了", "我也想这样"
             ]
         }
-        return fallbacks.get(style, fallbacks["humorous"])
+        return fallbacks.get(style, ["666", "厉害！", "加油"])
